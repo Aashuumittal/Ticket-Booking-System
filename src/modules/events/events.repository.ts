@@ -1,11 +1,15 @@
 import { Pool } from 'pg';
 import { ConflictError } from '../../shared/errors';
-import { CreateEventInput } from './events.schemas';
+import { CreateEventInput, UpdateEventInput } from './events.schemas';
 
 /** PostgreSQL error code for a unique constraint violation. */
 const UNIQUE_VIOLATION = '23505';
 
-/** An event as the API returns it. Money is in cents. */
+/** The columns every query returns, so rows always map the same way. */
+const EVENT_COLUMNS = `id, event_code, name, venue, category, starts_at,
+                       ticket_price_cents, seats_total, seats_available`;
+
+/** An event as stored: money in integer cents. */
 export interface EventRecord {
   id: string;
   eventCode: string;
@@ -21,48 +25,85 @@ export interface EventRecord {
 /** Storage for events (Dependency Inversion: the service depends on this interface). */
 export interface EventRepository {
   create(input: CreateEventInput): Promise<EventRecord>;
+  findById(id: string): Promise<EventRecord | null>;
+  update(id: string, input: UpdateEventInput): Promise<EventRecord | null>;
 }
 
-/** PostgreSQL implementation. A new event starts with every seat available. */
+/** PostgreSQL implementation. */
 export class PgEventRepository implements EventRepository {
   constructor(private readonly pool: Pool) {}
 
+  /** A new event starts with every seat available. */
   async create(input: CreateEventInput): Promise<EventRecord> {
+    return this.guardEventCode(async () => {
+      const { rows } = await this.pool.query(
+        `INSERT INTO events
+           (event_code, name, venue, category, starts_at,
+            ticket_price_cents, seats_total, seats_available)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $7)
+         RETURNING ${EVENT_COLUMNS}`,
+        [
+          input.eventCode,
+          input.name,
+          input.venue,
+          input.category,
+          input.startsAt,
+          input.ticketPriceCents,
+          input.seats,
+        ]
+      );
+      return toEventRecord(rows[0]);
+    });
+  }
+
+  async findById(id: string): Promise<EventRecord | null> {
+    const { rows } = await this.pool.query(`SELECT ${EVENT_COLUMNS} FROM events WHERE id = $1`, [
+      id,
+    ]);
+    return rows[0] ? toEventRecord(rows[0]) : null;
+  }
+
+  /** Replaces an event's details. Seat counts are left alone by design. */
+  async update(id: string, input: UpdateEventInput): Promise<EventRecord | null> {
+    return this.guardEventCode(async () => {
+      const { rows } = await this.pool.query(
+        `UPDATE events
+         SET event_code = $2, name = $3, venue = $4, category = $5,
+             starts_at = $6, ticket_price_cents = $7
+         WHERE id = $1
+         RETURNING ${EVENT_COLUMNS}`,
+        [
+          id,
+          input.eventCode,
+          input.name,
+          input.venue,
+          input.category,
+          input.startsAt,
+          input.ticketPriceCents,
+        ]
+      );
+      return rows[0] ? toEventRecord(rows[0]) : null;
+    });
+  }
+
+  /**
+   * Turns the event_code unique violation into a 409.
+   * The unique index is the real guard, so two admins writing the same code at
+   * the same moment both get a clear error instead of a 500.
+   */
+  private async guardEventCode<T>(operation: () => Promise<T>): Promise<T> {
     try {
-      return await this.insert(input);
+      return await operation();
     } catch (error) {
-      // The unique index on event_code is the real guard, so two admins
-      // creating the same code at once also get a 409 rather than a 500.
       if (isUniqueViolation(error)) {
         throw new ConflictError('An event with this code already exists');
       }
       throw error;
     }
   }
-
-  private async insert(input: CreateEventInput): Promise<EventRecord> {
-    const { rows } = await this.pool.query(
-      `INSERT INTO events
-         (event_code, name, venue, category, starts_at,
-          ticket_price_cents, seats_total, seats_available)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $7)
-       RETURNING id, event_code, name, venue, category, starts_at,
-                 ticket_price_cents, seats_total, seats_available`,
-      [
-        input.eventCode,
-        input.name,
-        input.venue,
-        input.category,
-        input.startsAt,
-        input.ticketPriceCents,
-        input.seats,
-      ]
-    );
-    return toEventRecord(rows[0]);
-  }
 }
 
-/** Converts a database row (snake_case) into the API shape (camelCase). */
+/** Converts a database row (snake_case) into the stored shape (camelCase). */
 function toEventRecord(row: Record<string, unknown>): EventRecord {
   return {
     id: row.id as string,

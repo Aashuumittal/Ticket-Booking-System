@@ -28,7 +28,7 @@ const ticketPrice = z
   });
 
 /** A seat count: a whole number within what the database can hold. */
-const seats = z
+const seatCount = z
   .number({ message: 'seats is required and must be a number' })
   .int({ message: 'seats must be a whole number' })
   .min(1, { message: 'seats must be at least 1' })
@@ -43,31 +43,48 @@ function requiredText(field: string, maxLength: number) {
     .max(maxLength, { message: `${field} must be at most ${maxLength} characters` });
 }
 
+/** The details shared by creating and updating an event. Seats are handled separately. */
+const eventDetails = {
+  eventCode: requiredText('eventCode', MAX_EVENT_CODE_LENGTH),
+  name: requiredText('name', MAX_TEXT_LENGTH),
+  venue: requiredText('venue', MAX_TEXT_LENGTH),
+  category: z.enum(['concert', 'conference', 'sports', 'theatre'], {
+    message: 'category must be concert, conference, sports or theatre',
+  }),
+  startsAt: z.iso.datetime({ message: 'startsAt must be an ISO 8601 date-time' }),
+  ticketPrice,
+};
+
+/** Moves the decimal price to integer cents, so no decimal arithmetic reaches the database. */
+function toCentsShape<T extends { ticketPrice: number }>({ ticketPrice: price, ...rest }: T) {
+  return { ...rest, ticketPriceCents: toCents(price) };
+}
+
 /**
  * Input rules for POST /api/events.
- *
- * The transform is the boundary: everything after validation works in integer
- * cents (ticketPriceCents), so no decimal arithmetic reaches the database.
+ * The transform is the boundary: everything after validation works in cents.
  */
 export const createEventSchema = z
-  .object({
-    eventCode: requiredText('eventCode', MAX_EVENT_CODE_LENGTH),
-    name: requiredText('name', MAX_TEXT_LENGTH),
-    venue: requiredText('venue', MAX_TEXT_LENGTH),
-    category: z.enum(['concert', 'conference', 'sports', 'theatre'], {
-      message: 'category must be concert, conference, sports or theatre',
-    }),
-    startsAt: z.iso.datetime({ message: 'startsAt must be an ISO 8601 date-time' }),
-    ticketPrice,
-    seats,
-  })
-  .transform(({ ticketPrice: price, ...rest }) => ({
-    ...rest,
-    ticketPriceCents: toCents(price),
-  }));
+  .object({ ...eventDetails, seats: seatCount })
+  .transform(toCentsShape);
+
+/**
+ * Input rules for PUT /api/events/:id.
+ *
+ * This is a full replacement of the details, so every field is required.
+ * Seats are absent on purpose: add-seats is the only way to change them, which
+ * also means an update can never drop seats below what has already been booked.
+ */
+export const updateEventSchema = z.object(eventDetails).transform(toCentsShape);
+
+/** Input rules for POST /api/events/:id/add-seats. */
+export const addSeatsSchema = z.object({ seats: seatCount });
 
 /** What the API accepts (decimal price). */
 export type CreateEventRequest = z.input<typeof createEventSchema>;
+export type UpdateEventRequest = z.input<typeof updateEventSchema>;
 
 /** What flows inward after validation (integer cents). */
 export type CreateEventInput = z.output<typeof createEventSchema>;
+export type UpdateEventInput = z.output<typeof updateEventSchema>;
+export type AddSeatsInput = z.output<typeof addSeatsSchema>;
