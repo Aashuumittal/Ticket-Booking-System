@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Button } from '../../components/Button';
 import { Modal } from '../../components/Modal';
 import { Alert } from '../../components/Alert';
@@ -22,6 +22,14 @@ export function BookDialog({
   error: string | null;
 }) {
   const [tickets, setTickets] = useState(1);
+
+  // The dialog stays mounted between openings, so the count has to be reset
+  // explicitly. Without this, choosing three tickets for one event and then
+  // opening the dialog for another would start at three.
+  const eventId = event?.id;
+  useEffect(() => {
+    if (eventId) setTickets(1);
+  }, [eventId]);
 
   if (!event) return null;
 
