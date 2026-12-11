@@ -1,5 +1,9 @@
 import { Pool } from 'pg';
+import { ConflictError } from '../../shared/errors';
 import { CreateEventInput } from './events.schemas';
+
+/** PostgreSQL error code for a unique constraint violation. */
+const UNIQUE_VIOLATION = '23505';
 
 /** An event as the API returns it. Money is in cents. */
 export interface EventRecord {
@@ -24,6 +28,19 @@ export class PgEventRepository implements EventRepository {
   constructor(private readonly pool: Pool) {}
 
   async create(input: CreateEventInput): Promise<EventRecord> {
+    try {
+      return await this.insert(input);
+    } catch (error) {
+      // The unique index on event_code is the real guard, so two admins
+      // creating the same code at once also get a 409 rather than a 500.
+      if (isUniqueViolation(error)) {
+        throw new ConflictError('An event with this code already exists');
+      }
+      throw error;
+    }
+  }
+
+  private async insert(input: CreateEventInput): Promise<EventRecord> {
     const { rows } = await this.pool.query(
       `INSERT INTO events
          (event_code, name, venue, category, starts_at,
@@ -58,4 +75,12 @@ function toEventRecord(row: Record<string, unknown>): EventRecord {
     seatsTotal: row.seats_total as number,
     seatsAvailable: row.seats_available as number,
   };
+}
+
+function isUniqueViolation(error: unknown): boolean {
+  return (
+    typeof error === 'object' &&
+    error !== null &&
+    (error as { code?: string }).code === UNIQUE_VIOLATION
+  );
 }
