@@ -17,20 +17,23 @@ export async function insertBooking(options: InsertBookingOptions): Promise<stri
   const { userId, eventId, tickets = 1, unitPriceCents = 150000, status = 'confirmed' } = options;
   const pool = getTestPool();
 
+  // The casts are required: PostgreSQL cannot infer the type of a bare
+  // placeholder in an expression like $4 * $3.
   const { rows } = await pool.query<{ id: string }>(
     `INSERT INTO bookings
        (user_id, event_id, tickets, unit_price_cents, total_cents, status, cancelled_at)
-     VALUES ($1, $2, $3, $4, $4 * $3, $5, CASE WHEN $5 = 'cancelled' THEN now() ELSE NULL END)
+     VALUES ($1::uuid, $2::uuid, $3::int, $4::int, $4::int * $3::int, $5::text,
+             CASE WHEN $5::text = 'cancelled' THEN now() ELSE NULL END)
      RETURNING id`,
     [userId, eventId, tickets, unitPriceCents, status]
   );
 
-  // A confirmed booding holds its seats; a cancelled one has already returned them.
+  // A confirmed booking holds its seats; a cancelled one has already returned them.
   if (status === 'confirmed') {
-    await pool.query('UPDATE events SET seats_available = seats_available - $2 WHERE id = $1', [
-      eventId,
-      tickets,
-    ]);
+    await pool.query(
+      'UPDATE events SET seats_available = seats_available - $2::int WHERE id = $1::uuid',
+      [eventId, tickets]
+    );
   }
   return rows[0].id;
 }

@@ -5,6 +5,8 @@ import { validateBody } from '../../middleware/validate';
 import { pathParam, validateUuidParam } from '../../middleware/validateUuidParam';
 import { EventsService } from './events.service';
 import {
+  AddSeatsInput,
+  addSeatsSchema,
   CreateEventInput,
   createEventSchema,
   UpdateEventInput,
@@ -37,6 +39,28 @@ export function createEventsRouter(events: EventsService): Router {
     async (req: Request, res: Response) => {
       const event = await events.update(pathParam(req, 'id'), req.body as UpdateEventInput);
       res.status(200).json({ event: toEventResponse(event) });
+    }
+  );
+
+  router.post(
+    '/:id/add-seats',
+    ...adminOnly,
+    validateUuidParam('id'),
+    validateBody(addSeatsSchema),
+    async (req: Request, res: Response) => {
+      const { seats } = req.body as AddSeatsInput;
+      const event = await events.addSeats(pathParam(req, 'id'), seats);
+      res.status(200).json({ event: toEventResponse(event) });
+    }
+  );
+
+  router.delete(
+    '/:id',
+    ...adminOnly,
+    validateUuidParam('id'),
+    async (req: Request, res: Response) => {
+      await events.delete(pathParam(req, 'id'));
+      res.status(204).send();
     }
   );
 

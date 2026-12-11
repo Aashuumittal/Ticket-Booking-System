@@ -1,6 +1,6 @@
 import { Clock, SystemClock } from '../../shared/clock';
-import { NotFoundError, ValidationError } from '../../shared/errors';
-import { CreateEventInput, UpdateEventInput } from './events.schemas';
+import { ConflictError, NotFoundError, ValidationError } from '../../shared/errors';
+import { CreateEventInput, MAX_SEATS, UpdateEventInput } from './events.schemas';
 import { EventRecord, EventRepository } from './events.repository';
 
 /** Event rules. Knows nothing about HTTP or SQL. */
@@ -39,6 +39,36 @@ export class EventsService {
       throw new NotFoundError('Event not found');
     }
     return updated;
+  }
+
+  /**
+   * Raises an event's capacity.
+   *
+   * The repository does this in one atomic statement, so it returns null both
+   * for a missing event and for an addition that would breach the cap. Only
+   * then is the event looked up, to report the right error.
+   */
+  async addSeats(id: string, seats: number): Promise<EventRecord> {
+    const updated = await this.events.addSeats(id, seats);
+    if (updated) {
+      return updated;
+    }
+
+    const existing = await this.events.findById(id);
+    if (!existing) {
+      throw new NotFoundError('Event not found');
+    }
+    throw new ConflictError(
+      `Adding ${seats} seats would take this event past the maximum of ${MAX_SEATS}`
+    );
+  }
+
+  /** Deletes an event. The repository reports a 409 if bookings reference it. */
+  async delete(id: string): Promise<void> {
+    const deleted = await this.events.deleteById(id);
+    if (!deleted) {
+      throw new NotFoundError('Event not found');
+    }
   }
 
   /**

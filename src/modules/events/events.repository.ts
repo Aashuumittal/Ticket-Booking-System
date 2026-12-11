@@ -1,9 +1,10 @@
 import { Pool } from 'pg';
 import { ConflictError } from '../../shared/errors';
-import { CreateEventInput, UpdateEventInput } from './events.schemas';
+import { CreateEventInput, MAX_SEATS, UpdateEventInput } from './events.schemas';
 
-/** PostgreSQL error code for a unique constraint violation. */
+/** PostgreSQL error codes. */
 const UNIQUE_VIOLATION = '23505';
+const FOREIGN_KEY_VIOLATION = '23503';
 
 /** The columns every query returns, so rows always map the same way. */
 const EVENT_COLUMNS = `id, event_code, name, venue, category, starts_at,
@@ -27,6 +28,8 @@ export interface EventRepository {
   create(input: CreateEventInput): Promise<EventRecord>;
   findById(id: string): Promise<EventRecord | null>;
   update(id: string, input: UpdateEventInput): Promise<EventRecord | null>;
+  addSeats(id: string, seats: number): Promise<EventRecord | null>;
+  deleteById(id: string): Promise<boolean>;
 }
 
 /** PostgreSQL implementation. */
@@ -87,6 +90,45 @@ export class PgEventRepository implements EventRepository {
   }
 
   /**
+   * Raises capacity in one statement, so concurrent calls cannot lose an
+   * addition the way a read-then-write would. The guard in the WHERE clause
+   * keeps seats_total within what the database can hold.
+   *
+   * Returns null when nothing was updated: either the event is gone or the
+   * addition would breach the cap. The service tells those apart.
+   */
+  async addSeats(id: string, seats: number): Promise<EventRecord | null> {
+    const { rows } = await this.pool.query(
+      `UPDATE events
+       SET seats_total = seats_total + $2,
+           seats_available = seats_available + $2
+       WHERE id = $1 AND seats_total + $2 <= $3
+       RETURNING ${EVENT_COLUMNS}`,
+      [id, seats, MAX_SEATS]
+    );
+    return rows[0] ? toEventRecord(rows[0]) : null;
+  }
+
+  /**
+   * Deletes an event and reports whether a row was removed.
+   *
+   * Bookings reference events with ON DELETE RESTRICT, so the database itself
+   * refuses to delete an event that has any. Letting that constraint fire is
+   * race-free, unlike checking for bookings and then deleting.
+   */
+  async deleteById(id: string): Promise<boolean> {
+    try {
+      const result = await this.pool.query('DELETE FROM events WHERE id = $1', [id]);
+      return (result.rowCount ?? 0) > 0;
+    } catch (error) {
+      if (isForeignKeyViolation(error)) {
+        throw new ConflictError('This event has bookings and cannot be deleted');
+      }
+      throw error;
+    }
+  }
+
+  /**
    * Turns the event_code unique violation into a 409.
    * The unique index is the real guard, so two admins writing the same code at
    * the same moment both get a clear error instead of a 500.
@@ -118,10 +160,14 @@ function toEventRecord(row: Record<string, unknown>): EventRecord {
   };
 }
 
+function hasPgCode(error: unknown, code: string): boolean {
+  return typeof error === 'object' && error !== null && (error as { code?: string }).code === code;
+}
+
 function isUniqueViolation(error: unknown): boolean {
-  return (
-    typeof error === 'object' &&
-    error !== null &&
-    (error as { code?: string }).code === UNIQUE_VIOLATION
-  );
+  return hasPgCode(error, UNIQUE_VIOLATION);
+}
+
+function isForeignKeyViolation(error: unknown): boolean {
+  return hasPgCode(error, FOREIGN_KEY_VIOLATION);
 }
