@@ -12,7 +12,10 @@
     "migrate": "tsx src/db/run-migrations.ts",
     "seed:admin": "tsx src/db/seed-admin-cli.ts",
     "coverage": "vitest run --coverage",
-    "seed:demo": "tsx src/db/seed-demo.ts"
+    "seed:demo": "tsx src/db/seed-demo.ts",
+    "typecheck": "tsc -p tsconfig.test.json",
+    "migrate:prod": "node dist/db/run-migrations.js",
+    "seed:admin:prod": "node dist/db/seed-admin-cli.js"
   },
   "engines": {
     "node": ">=22"
