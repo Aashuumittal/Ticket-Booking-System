@@ -12,6 +12,23 @@ statement, so two people racing for the last seat can never both get it.
 - **Tests** — 249 tests (202 backend, 47 frontend) with Vitest and Supertest, run against a
   real PostgreSQL database rather than mocks
 
+## Live demo
+
+| | |
+| --- | --- |
+| **App** | https://ticket-booking-system-ashu-5246.vercel.app |
+| **API** | https://ticket-booking-api-7zvk.onrender.com/health |
+
+> **The first request can take 30 to 60 seconds.** The API runs on Render's free
+> tier, which sleeps the service after about 15 minutes of inactivity and starts it again on
+> the next request. A slow first load is the service waking up, not a broken deploy.
+> Everything after that responds normally.
+
+Register an account to browse and book. Admin screens need an admin account:
+
+<!-- Fill in the admin you created with `npm run seed:admin`, or delete these two lines. -->
+<!-- Demo admin: <email> / <password> -->
+
 ---
 
 ## Screenshots
@@ -501,6 +518,44 @@ anything that slipped through. It is the safety net for whatever the rules above
 - **Search matches name and venue separately**, as the brief describes, rather than offering
   one combined keyword search.
 - **Not deployed.** The optional live link is not part of this submission.
+
+---
+
+## Deployment
+
+| Piece | Where | Notes |
+| --- | --- | --- |
+| Frontend | Vercel | Root directory `frontend`, Vite preset, Node 22. `vercel.json` rewrites every path to `index.html` for client-side routing. |
+| API | Render (Singapore, free) | Build `npm ci --include=dev && npm run build`, start `npm run migrate:prod && npm start`. |
+| Database | Neon PostgreSQL | Managed, with SSL required. |
+
+Both redeploy automatically on a push to `main`.
+
+### Things worth knowing if you redeploy this yourself
+
+- **`npm ci --include=dev` is deliberate.** With `NODE_ENV=production` set, npm skips
+  devDependencies, and TypeScript is one of them, so a plain `npm install` fails the build.
+- **Migrations run from compiled JavaScript**, not tsx. `npm run migrate` uses tsx, which is a
+  devDependency and is not present at runtime; `migrate:prod` runs `dist/db/run-migrations.js`
+  instead. It runs on each boot and is idempotent, because applied migrations are recorded in
+  `schema_migrations`.
+- **`VITE_API_URL` must exist before the frontend is built.** Vite replaces it at build time,
+  not at runtime, so setting it afterwards does nothing until the next build.
+- **`CORS_ORIGIN` on the API must list the exact frontend origin**, scheme included. Without a
+  match the API still answers, but the browser refuses to hand the response to the page.
+
+### Environment variables in production
+
+Set on Render: `DATABASE_URL`, `JWT_SECRET`, `CORS_ORIGIN`, `NODE_ENV=production`,
+`JWT_EXPIRES_IN`. Set on Vercel: `VITE_API_URL`. None of them live in the repository.
+
+Render's free tier has no shell, so the production database is seeded from a machine that can
+reach it:
+
+```bash
+DATABASE_URL="<connection string>" npm run seed:admin
+DATABASE_URL="<connection string>" npm run seed:demo   # optional sample events
+```
 
 ---
 
