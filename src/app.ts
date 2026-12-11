@@ -1,6 +1,7 @@
 import express, { Express } from 'express';
 import { Pool } from 'pg';
 import { createPool } from './db/pool';
+import { errorHandler } from './middleware/errorHandler';
 import { AuthService } from './modules/auth/auth.service';
 import { PgUserRepository } from './modules/auth/auth.repository';
 import { createAuthRouter } from './modules/auth/auth.routes';
@@ -27,6 +28,9 @@ export function createApp(options: AppOptions = {}): Express {
 
   // Feature modules. Each one receives its dependencies from here.
   app.use('/api/auth', createAuthRouter(new AuthService(new PgUserRepository(pool))));
+
+  // Must be registered after all routes so it catches their errors.
+  app.use(errorHandler);
 
   return app;
 }
