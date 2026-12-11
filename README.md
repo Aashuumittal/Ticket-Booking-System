@@ -137,6 +137,8 @@ anywhere.** Register any other account through the UI to get a normal, non-admin
 | `JWT_EXPIRES_IN` | backend | `1h` | Token lifetime. |
 | `PORT` | backend | `4000` | |
 | `ADMIN_EMAIL` / `ADMIN_PASSWORD` | seeds | — | Used by `seed:admin` and `seed:demo`. |
+| `CORS_ORIGIN` | backend | empty | Comma-separated browser origins allowed to call the API. Empty disables CORS, which is correct in development because the Vite proxy makes the frontend same-origin. |
+| `NODE_ENV` | backend | — | Set to `production` when deployed. |
 | `VITE_API_URL` | frontend | `''` (proxy) | Set for a deployed frontend. |
 | `VITE_CURRENCY` / `VITE_LOCALE` | frontend | `INR` / `en-IN` | Display only; see [money](#money). |
 
