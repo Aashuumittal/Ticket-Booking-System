@@ -46,3 +46,35 @@ export async function readSeats(eventId: string): Promise<{ total: number; avail
   );
   return { total: rows[0].seats_total, available: rows[0].seats_available };
 }
+
+/**
+ * Checks the invariant that must always hold for an event:
+ * seats_available is never negative, and the seats taken by confirmed bookings
+ * plus the seats still available always equal the total. A failure here means
+ * the event was oversold or seats were lost.
+ */
+export async function readSeatBalance(eventId: string): Promise<{
+  total: number;
+  available: number;
+  bookedTickets: number;
+}> {
+  const { rows } = await getTestPool().query<{
+    seats_total: number;
+    seats_available: number;
+    booked: number;
+  }>(
+    `SELECT e.seats_total,
+            e.seats_available,
+            COALESCE(SUM(b.tickets) FILTER (WHERE b.status = 'confirmed'), 0)::int AS booked
+     FROM events e
+     LEFT JOIN bookings b ON b.event_id = e.id
+     WHERE e.id = $1
+     GROUP BY e.seats_total, e.seats_available`,
+    [eventId]
+  );
+  return {
+    total: rows[0].seats_total,
+    available: rows[0].seats_available,
+    bookedTickets: rows[0].booked,
+  };
+}
