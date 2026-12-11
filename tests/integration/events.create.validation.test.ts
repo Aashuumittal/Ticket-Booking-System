@@ -62,6 +62,36 @@ describe('POST /api/events validation', () => {
     expect(rows).toHaveLength(0);
   });
 
+  // Events, step 3 (RED): values too large for the database must be rejected as
+  // bad input, not surface as a 500. PostgreSQL INTEGER stops at 2,147,483,647,
+  // and bookings store total_cents = unit_price_cents * tickets, so the price
+  // cap has to leave room for a multi-ticket booking.
+  describe('upper limits', () => {
+    it('returns 400 for a seat count too large for the database', async () => {
+      const res = await post(validEvent({ seats: 999_999_999_999 }));
+
+      expect(res.status).toBe(400);
+    });
+
+    it('returns 400 for a ticketPrice too large for the database', async () => {
+      const res = await post(validEvent({ ticketPrice: 99_999_999_999 }));
+
+      expect(res.status).toBe(400);
+    });
+
+    it('returns 400 for an absurdly long eventCode', async () => {
+      const res = await post(validEvent({ eventCode: 'C'.repeat(5000) }));
+
+      expect(res.status).toBe(400);
+    });
+
+    it('returns 400 for an absurdly long name', async () => {
+      const res = await post(validEvent({ name: 'N'.repeat(5000) }));
+
+      expect(res.status).toBe(400);
+    });
+  });
+
   it('trims surrounding whitespace before storing text fields', async () => {
     const res = await post(validEvent({ name: '  Winter Gala  ', venue: '  Town Hall  ' }));
 
