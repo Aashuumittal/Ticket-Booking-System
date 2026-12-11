@@ -20,7 +20,7 @@ describe('POST /api/events', () => {
         venue: 'City Arena',
         category: 'concert',
         startsAt,
-        ticketPriceCents: 150000,
+        ticketPrice: 1500,
         seats: 200,
       });
 
@@ -30,11 +30,36 @@ describe('POST /api/events', () => {
       name: 'Summer Concert',
       venue: 'City Arena',
       category: 'concert',
-      ticketPriceCents: 150000,
+      ticketPrice: 1500,
       seatsTotal: 200,
       seatsAvailable: 200,
     });
     expect(res.body.event.id).toEqual(expect.any(String));
     expect(new Date(res.body.event.startsAt).toISOString()).toBe(startsAt);
+    // Prices are decimal at the API boundary, integer cents in the database.
+    expect(res.body.event).not.toHaveProperty('ticketPriceCents');
+  });
+
+  it('stores a price with paise/cents exactly', async () => {
+    const app = createApp();
+    const token = await createAdminToken();
+
+    const res = await request(app)
+      .post('/api/events')
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        eventCode: `EVT-DEC-${Date.now()}`,
+        name: 'Indie Night',
+        venue: 'Basement Club',
+        category: 'concert',
+        startsAt: new Date(Date.now() + 86_400_000).toISOString(),
+        ticketPrice: 19.99,
+        seats: 50,
+      });
+
+    expect(res.status).toBe(201);
+    // 19.99 * 100 is 1998.9999999999998 in floating point, so this fails
+    // unless the conversion rounds instead of truncating.
+    expect(res.body.event.ticketPrice).toBe(19.99);
   });
 });
