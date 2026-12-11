@@ -1,6 +1,12 @@
 import { Clock, SystemClock } from '../../shared/clock';
 import { ConflictError, NotFoundError, ValidationError } from '../../shared/errors';
-import { CreateEventInput, MAX_SEATS, UpdateEventInput } from './events.schemas';
+import {
+  CreateEventInput,
+  ListEventsQuery,
+  MAX_SEATS,
+  SearchEventsQuery,
+  UpdateEventInput,
+} from './events.schemas';
 import { EventRecord, EventRepository } from './events.repository';
 
 /** Event rules. Knows nothing about HTTP or SQL. */
@@ -14,6 +20,16 @@ export class EventsService {
   async create(input: CreateEventInput): Promise<EventRecord> {
     this.assertStartsInFuture(input.startsAt);
     return this.events.create(input);
+  }
+
+  /** Lists upcoming events, soonest first. */
+  async list(query: ListEventsQuery): Promise<EventRecord[]> {
+    return this.events.findMany({ ...query, includePast: false }, this.clock.now());
+  }
+
+  /** Lists events matching the search filters. Listing is search with no filters. */
+  async search(query: SearchEventsQuery): Promise<EventRecord[]> {
+    return this.events.findMany(query, this.clock.now());
   }
 
   /**

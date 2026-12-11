@@ -18,6 +18,13 @@ export const MAX_SEATS = 1_000_000;
 export const MAX_TICKET_PRICE_CENTS = 10_000_000;
 export const MAX_TICKET_PRICE = MAX_TICKET_PRICE_CENTS / 100;
 
+/** Paging defaults, so an unbounded list can never be requested. */
+export const DEFAULT_PAGE_SIZE = 50;
+export const MAX_PAGE_SIZE = 100;
+
+/** The event categories the spec defines. */
+export const EVENT_CATEGORIES = ['concert', 'conference', 'sports', 'theatre'] as const;
+
 /** A price as the API accepts it: an ordinary decimal amount, no finer than cents. */
 const ticketPrice = z
   .number({ message: 'ticketPrice is required and must be a number' })
@@ -48,7 +55,7 @@ const eventDetails = {
   eventCode: requiredText('eventCode', MAX_EVENT_CODE_LENGTH),
   name: requiredText('name', MAX_TEXT_LENGTH),
   venue: requiredText('venue', MAX_TEXT_LENGTH),
-  category: z.enum(['concert', 'conference', 'sports', 'theatre'], {
+  category: z.enum(EVENT_CATEGORIES, {
     message: 'category must be concert, conference, sports or theatre',
   }),
   startsAt: z.iso.datetime({ message: 'startsAt must be an ISO 8601 date-time' }),
@@ -80,6 +87,65 @@ export const updateEventSchema = z.object(eventDetails).transform(toCentsShape);
 /** Input rules for POST /api/events/:id/add-seats. */
 export const addSeatsSchema = z.object({ seats: seatCount });
 
+/**
+ * Paging, shared by listing and searching.
+ * Query values arrive as text, so these coerce and then validate.
+ */
+const paging = {
+  limit: z.coerce
+    .number({ message: 'limit must be a number' })
+    .int({ message: 'limit must be a whole number' })
+    .min(1, { message: 'limit must be at least 1' })
+    .max(MAX_PAGE_SIZE, { message: `limit must not exceed ${MAX_PAGE_SIZE}` })
+    .default(DEFAULT_PAGE_SIZE),
+  offset: z.coerce
+    .number({ message: 'offset must be a number' })
+    .int({ message: 'offset must be a whole number' })
+    .min(0, { message: 'offset must be zero or more' })
+    .default(0),
+};
+
+/** A price used as a search bound. */
+const priceBound = z.coerce
+  .number({ message: 'price bounds must be numbers' })
+  .min(0, { message: 'price bounds must be zero or more' })
+  .max(MAX_TICKET_PRICE, { message: `price bounds must not exceed ${MAX_TICKET_PRICE}` });
+
+/** Query rules for GET /api/events. */
+export const listEventsQuerySchema = z.object(paging);
+
+/** Query rules for GET /api/events/search. Every filter is optional. */
+export const searchEventsQuerySchema = z
+  .object({
+    ...paging,
+    name: z.string().trim().min(1).max(MAX_TEXT_LENGTH).optional(),
+    venue: z.string().trim().min(1).max(MAX_TEXT_LENGTH).optional(),
+    category: z
+      .enum(EVENT_CATEGORIES, { message: 'category must be concert, conference, sports or theatre' })
+      .optional(),
+    from: z.iso.datetime({ message: 'from must be an ISO 8601 date-time' }).optional(),
+    to: z.iso.datetime({ message: 'to must be an ISO 8601 date-time' }).optional(),
+    minPrice: priceBound.optional(),
+    maxPrice: priceBound.optional(),
+    // Past events are hidden by default; an admin may need to find one to correct.
+    includePast: z.stringbool().default(false),
+  })
+  .refine((query) => !query.from || !query.to || new Date(query.from) <= new Date(query.to), {
+    message: 'from must not be later than to',
+  })
+  .refine(
+    (query) =>
+      query.minPrice === undefined ||
+      query.maxPrice === undefined ||
+      query.minPrice <= query.maxPrice,
+    { message: 'minPrice must not be above maxPrice' }
+  )
+  .transform(({ minPrice, maxPrice, ...rest }) => ({
+    ...rest,
+    minPriceCents: minPrice === undefined ? undefined : toCents(minPrice),
+    maxPriceCents: maxPrice === undefined ? undefined : toCents(maxPrice),
+  }));
+
 /** What the API accepts (decimal price). */
 export type CreateEventRequest = z.input<typeof createEventSchema>;
 export type UpdateEventRequest = z.input<typeof updateEventSchema>;
@@ -88,3 +154,5 @@ export type UpdateEventRequest = z.input<typeof updateEventSchema>;
 export type CreateEventInput = z.output<typeof createEventSchema>;
 export type UpdateEventInput = z.output<typeof updateEventSchema>;
 export type AddSeatsInput = z.output<typeof addSeatsSchema>;
+export type ListEventsQuery = z.output<typeof listEventsQuerySchema>;
+export type SearchEventsQuery = z.output<typeof searchEventsQuerySchema>;

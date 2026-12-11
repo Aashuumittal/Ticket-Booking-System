@@ -1,6 +1,7 @@
 import { Pool } from 'pg';
 import { ConflictError } from '../../shared/errors';
 import { CreateEventInput, MAX_SEATS, UpdateEventInput } from './events.schemas';
+import { buildEventFilters, EventQuery } from './events.search';
 
 /** PostgreSQL error codes. */
 const UNIQUE_VIOLATION = '23505';
@@ -27,6 +28,7 @@ export interface EventRecord {
 export interface EventRepository {
   create(input: CreateEventInput): Promise<EventRecord>;
   findById(id: string): Promise<EventRecord | null>;
+  findMany(query: EventQuery, now: Date): Promise<EventRecord[]>;
   update(id: string, input: UpdateEventInput): Promise<EventRecord | null>;
   addSeats(id: string, seats: number): Promise<EventRecord | null>;
   deleteById(id: string): Promise<boolean>;
@@ -64,6 +66,25 @@ export class PgEventRepository implements EventRepository {
       id,
     ]);
     return rows[0] ? toEventRecord(rows[0]) : null;
+  }
+
+  /**
+   * Lists events matching the filters, soonest first.
+   *
+   * id is the tiebreaker so paging stays stable when two events start at the
+   * same moment, which would otherwise let a row appear on two pages.
+   */
+  async findMany(query: EventQuery, now: Date): Promise<EventRecord[]> {
+    const { where, params } = buildEventFilters(query, now);
+
+    const { rows } = await this.pool.query(
+      `SELECT ${EVENT_COLUMNS} FROM events
+       ${where}
+       ORDER BY starts_at ASC, id ASC
+       LIMIT $${params.length + 1} OFFSET $${params.length + 2}`,
+      [...params, query.limit, query.offset]
+    );
+    return rows.map(toEventRecord);
   }
 
   /** Replaces an event's details. Seat counts are left alone by design. */
