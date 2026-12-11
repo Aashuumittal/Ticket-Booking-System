@@ -15,6 +15,12 @@ export default defineConfig({
     },
     include: ['tests/**/*.test.ts'],
     setupFiles: ['tests/helpers/setup.ts'],
+    coverage: {
+      // Only application code counts. Entry points are included rather than
+      // excluded, so the figure is not flattered by hiding untested files.
+      include: ['src/**/*.ts'],
+      reporter: ['text', 'html', 'lcov'],
+    },
     // Integration and concurrency tests share one database, so run files serially.
     fileParallelism: false,
   },
