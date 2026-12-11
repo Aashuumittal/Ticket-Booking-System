@@ -55,7 +55,16 @@ statement, so two people racing for the last seat can never both get it.
 
 ### Prerequisites
 
-- Node.js 20 or newer
+- **Node.js 22 or newer.** The repo has an `.nvmrc`, so `nvm use` picks the right version:
+
+  ```bash
+  nvm install && nvm use   # reads .nvmrc
+  node -v                  # v22.x
+  ```
+
+  Node 20 is not enough. Vite 8 needs 20.19+ and Vitest 5 needs 22+; on Node 20.11 the test
+  run fails with a `node:util` `styleText` error, because that export only arrived in 20.12.
+
 - Docker and Docker Compose (or a local PostgreSQL 16 instance)
 
 ### 1. Start PostgreSQL
@@ -67,8 +76,11 @@ docker compose up -d db
 This starts PostgreSQL 16 and creates two databases: `ticket_booking` for development and
 `ticket_booking_test` for the test suite, so tests never touch development data.
 
+**The container publishes port 5433, not 5432**, so it does not clash with a PostgreSQL
+already running on the host. The connection strings in `.env.example` already point there.
+
 Running your own PostgreSQL instead? Create both databases and a `ticket` role, then point
-the connection strings in `.env` at them.
+the connection strings in `.env` at them — including the port, if yours is on 5432.
 
 ### 2. Backend
 
@@ -120,13 +132,26 @@ anywhere.** Register any other account through the UI to get a normal, non-admin
 | Variable | Used by | Default | Notes |
 | --- | --- | --- | --- |
 | `DATABASE_URL` | backend | — | Development database connection string. |
-| `TEST_DATABASE_URL` | tests | `postgres://ticket:ticket@localhost:5432/ticket_booking_test` | Must name a database ending in `_test`; the reset helper refuses anything else. |
+| `TEST_DATABASE_URL` | tests | `postgres://ticket:ticket@localhost:5433/ticket_booking_test` | Must name a database ending in `_test`; the reset helper refuses anything else. |
 | `JWT_SECRET` | backend | — | Required. The server refuses to start without it. |
 | `JWT_EXPIRES_IN` | backend | `1h` | Token lifetime. |
 | `PORT` | backend | `4000` | |
 | `ADMIN_EMAIL` / `ADMIN_PASSWORD` | seeds | — | Used by `seed:admin` and `seed:demo`. |
 | `VITE_API_URL` | frontend | `''` (proxy) | Set for a deployed frontend. |
 | `VITE_CURRENCY` / `VITE_LOCALE` | frontend | `INR` / `en-IN` | Display only; see [money](#money). |
+
+### Troubleshooting
+
+| Symptom | Cause and fix |
+| --- | --- |
+| `docker compose up` fails to bind `0.0.0.0:5432` | Something else, usually a local PostgreSQL, already holds that port. The compose file publishes **5433** for this reason; if you pulled an older checkout, update it and the URLs in your `.env`. |
+| `ECONNREFUSED ... :5433` | The container is not up yet. `docker compose ps` should show `db` as healthy; it takes a few seconds on first start. |
+| `TypeError: ... styleText is not a function` from `node:util` | Node is older than 22. Run `nvm install && nvm use`, then `node -v` to confirm. |
+| `Refusing to reset non-test database` | `TEST_DATABASE_URL` points at a database whose name does not end in `_test`. That guard is deliberate. |
+| Tests fail with relation `events` does not exist | Migrations have not run against the test database. The suite applies them automatically, so this usually means `TEST_DATABASE_URL` is pointing somewhere unexpected. |
+
+An existing `.env` is not updated by pulling. After changing ports, copy the new values
+across from `.env.example` or recreate it.
 
 ---
 

@@ -15,7 +15,7 @@
     "seed:demo": "tsx src/db/seed-demo.ts"
   },
   "engines": {
-    "node": ">=20"
+    "node": ">=22"
   },
   "dependencies": {
     "bcryptjs": "^3.0.3",

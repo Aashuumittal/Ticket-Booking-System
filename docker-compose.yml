@@ -7,7 +7,10 @@ services:
       POSTGRES_PASSWORD: ticket
       POSTGRES_DB: ticket_booking
     ports:
-      - "5432:5432"
+      # Published on 5433 so it does not clash with a PostgreSQL already
+      # running on the host's default 5432. Inside the container it is still
+      # the standard port.
+      - "5433:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
       # Creates ticket_booking_test on first start, used by the test suite.
