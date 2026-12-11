@@ -10,12 +10,14 @@ export function Modal({
   onClose,
   title,
   description,
+  size = 'md',
   children,
 }: {
   open: boolean;
   onClose: () => void;
   title: string;
   description?: string;
+  size?: 'md' | 'lg';
   children: ReactNode;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
@@ -53,7 +55,8 @@ export function Modal({
     >
       <div
         onClick={(event) => event.stopPropagation()}
-        className="bg-surface w-full rounded-t-2xl p-5 shadow-xl sm:max-w-md sm:rounded-2xl sm:p-6"
+        className={`bg-surface max-h-[92dvh] w-full overflow-y-auto rounded-t-2xl p-5 shadow-xl
+          sm:rounded-2xl sm:p-6 ${size === 'lg' ? 'sm:max-w-2xl' : 'sm:max-w-md'}`}
       >
         <h2 className="text-ink text-lg font-bold">{title}</h2>
         {description && <p className="text-ink-soft mt-1 text-sm">{description}</p>}

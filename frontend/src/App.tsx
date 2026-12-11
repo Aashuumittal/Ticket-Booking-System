@@ -6,6 +6,8 @@ import { AppShell } from './components/layout/AppShell';
 import { LoginPage } from './pages/LoginPage';
 import { RegisterPage } from './pages/RegisterPage';
 import { EventsPage } from './pages/EventsPage';
+import { MyBookingsPage } from './pages/MyBookingsPage';
+import { AdminPage } from './pages/AdminPage';
 
 /**
  * Sends a signed-out visitor to the sign in page, remembering where they were
@@ -19,6 +21,12 @@ function RequireAuth({ children }: { children: ReactNode }) {
     return <Navigate to="/login" replace state={{ from: location.pathname }} />;
   }
   return <>{children}</>;
+}
+
+/** Keeps the admin pages out of reach of a normal account. */
+function RequireAdmin({ children }: { children: ReactNode }) {
+  const { isAdmin } = useAuth();
+  return isAdmin ? <>{children}</> : <Navigate to="/" replace />;
 }
 
 export default function App() {
@@ -37,6 +45,15 @@ export default function App() {
             }
           >
             <Route path="/" element={<EventsPage />} />
+            <Route path="/bookings" element={<MyBookingsPage />} />
+            <Route
+              path="/admin"
+              element={
+                <RequireAdmin>
+                  <AdminPage />
+                </RequireAdmin>
+              }
+            />
           </Route>
 
           <Route path="*" element={<Navigate to="/" replace />} />
