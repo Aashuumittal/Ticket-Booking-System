@@ -11,6 +11,7 @@ export default defineConfig({
         'postgres://ticket:ticket@localhost:5432/ticket_booking_test',
     },
     include: ['tests/**/*.test.ts'],
+    setupFiles: ['tests/helpers/setup.ts'],
     // Integration and concurrency tests share one database, so run files serially.
     fileParallelism: false,
   },

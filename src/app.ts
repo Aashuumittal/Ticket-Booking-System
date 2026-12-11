@@ -1,11 +1,22 @@
 import express, { Express } from 'express';
+import { Pool } from 'pg';
+import { createPool } from './db/pool';
+import { AuthService } from './modules/auth/auth.service';
+import { PgUserRepository } from './modules/auth/auth.repository';
+import { createAuthRouter } from './modules/auth/auth.routes';
+
+export interface AppOptions {
+  /** Injected pool, so tests can point the app at a specific database. */
+  pool?: Pool;
+}
 
 /**
  * Builds the Express application without starting a server.
  * Keeping creation separate from listening lets tests import the app directly.
  */
-export function createApp(): Express {
+export function createApp(options: AppOptions = {}): Express {
   const app = express();
+  const pool = options.pool ?? createPool();
 
   app.use(express.json());
 
@@ -13,6 +24,9 @@ export function createApp(): Express {
   app.get('/health', (_req, res) => {
     res.status(200).json({ status: 'ok' });
   });
+
+  // Feature modules. Each one receives its dependencies from here.
+  app.use('/api/auth', createAuthRouter(new AuthService(new PgUserRepository(pool))));
 
   return app;
 }

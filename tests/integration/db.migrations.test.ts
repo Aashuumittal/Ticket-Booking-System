@@ -9,10 +9,6 @@ describe('database migrations', () => {
     await resetTestDatabase();
   });
 
-  afterAll(async () => {
-    await getTestPool().end();
-  });
-
   it('applies 001_init.sql and creates the users, events and bookings tables', async () => {
     const applied = await runMigrations(getTestPool());
 
