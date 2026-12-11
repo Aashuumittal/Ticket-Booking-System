@@ -11,6 +11,11 @@ export interface UserRecord {
   role: 'user' | 'admin';
 }
 
+/** A stored user including the password hash. Used only for login checks. */
+export interface UserWithPassword extends UserRecord {
+  passwordHash: string;
+}
+
 export interface NewUser {
   email: string;
   passwordHash: string;
@@ -19,6 +24,7 @@ export interface NewUser {
 /** What the auth service needs from storage (Dependency Inversion). */
 export interface UserRepository {
   create(newUser: NewUser): Promise<UserRecord>;
+  findByEmail(email: string): Promise<UserWithPassword | null>;
 }
 
 /** PostgreSQL implementation of UserRepository. */
@@ -42,6 +48,21 @@ export class PgUserRepository implements UserRepository {
       }
       throw error;
     }
+  }
+
+  async findByEmail(email: string): Promise<UserWithPassword | null> {
+    const { rows } = await this.pool.query<{
+      id: string;
+      email: string;
+      role: UserRecord['role'];
+      password_hash: string;
+    }>('SELECT id, email, role, password_hash FROM users WHERE email = $1', [email]);
+
+    const row = rows[0];
+    if (!row) {
+      return null;
+    }
+    return { id: row.id, email: row.email, role: row.role, passwordHash: row.password_hash };
   }
 }
 
