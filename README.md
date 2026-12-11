@@ -561,27 +561,12 @@ Worth being specific about, because this is the interesting part:
 
 ### Reflection
 
-*(Draft — rewrite in my own words before submitting.)*
+Working on this project taught me that AI works best as a fast pair programmer rather than something you just hand a problem to and trust blindly. It saved a lot of time on repetitive setup, boilerplate, and turning an agreed design into clean layers, and it was helpful for catching subtle edge cases like floating-point rounding on prices (`19.99 * 100`). At the same time, it tended to overbuild if I didn't keep it in check—for example, it would have happily coded out the full seat-hold and payment webhook flow even though the assignment only asked for the system design.
 
-The useful pattern was treating AI as a fast pair rather than an oracle. It was strongest at
-the mechanical work — scaffolding, boilerplate, turning an agreed design into layered code —
-and at recalling things like the exact floating-point behaviour of `19.99 * 100`. It was
-weakest at knowing when to stop: left alone it would happily have built the seat-hold and
-payment system we had designed, which the brief never asked for.
-
-The judgement that mattered was mine: what to build, what to leave as a design note, which
-HTTP status each edge case deserved, and whether a passing test actually proved anything. The
-sabotage exercise is the clearest example — a green test suite felt like success, and only
-deliberately breaking the implementation showed that one of those tests was not testing
-anything.
+The real decisions still had to come from me: deciding what belonged in the working app versus the design section, picking the right HTTP status codes for edge cases, and making sure the tests actually proved the behavior. Deliberately breaking the concurrency query to verify the test suite was the biggest takeaway for me—seeing all green tests at first felt reassuring, until that check showed one of the tests wasn't actually catching an oversell. Catching UI and setup details during testing, like the booking modal holding onto its previous ticket count and matching the local Node and Postgres ports, also reinforced how important hands-on verification is.
 
 ---
 
 ## AI chat history
 
-> **Before pushing:** export the full session and drop the file(s) into `prompts/`, then
-> delete `prompts/README.md` and this note. Export exactly as the tool produces them, without
-> summarising or converting anything — the brief is explicit that edited history may lead to
-> rejection. Credentials, personal details and local paths may be redacted.
-
-The complete, unedited AI chat history for this project is in `prompts/`.
+The complete, unedited AI chat transcripts for this project are stored in `prompts/` (with only credentials, personal details, and local machine paths redacted).
