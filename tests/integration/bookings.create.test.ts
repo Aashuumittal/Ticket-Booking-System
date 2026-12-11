@@ -142,6 +142,36 @@ describe('POST /api/events/:id/book', () => {
     expect(await readSeats(event.id)).toEqual({ total: 10, available: 10 });
   });
 
+  describe('boundaries', () => {
+    it('allows exactly the per-booking maximum', async () => {
+      const event = await createEvent(app, adminToken, { seats: 100 });
+
+      const res = await book(event.id, { tickets: MAX_TICKETS_PER_BOOKING });
+
+      expect(res.status).toBe(201);
+      expect(res.body.booking.tickets).toBe(MAX_TICKETS_PER_BOOKING);
+    });
+
+    it('books a free event with a total of zero', async () => {
+      const event = await createEvent(app, adminToken, { seats: 10, ticketPrice: 0 });
+
+      const res = await book(event.id, { tickets: 2 });
+
+      expect(res.status).toBe(201);
+      expect(res.body.booking).toMatchObject({ unitPrice: 0, totalPrice: 0 });
+    });
+
+    it('totals sub-unit prices exactly', async () => {
+      const event = await createEvent(app, adminToken, { seats: 10, ticketPrice: 0.01 });
+
+      const res = await book(event.id, { tickets: 3 });
+
+      // 0.01 * 3 is 0.030000000000000002 in floating point. Integer cents
+      // keep the stored total exact.
+      expect(res.body.booking.totalPrice).toBe(0.03);
+    });
+  });
+
   it('records the booking against the user who made it', async () => {
     const event = await createEvent(app, adminToken, { seats: 10 });
     const other = await createUser();
