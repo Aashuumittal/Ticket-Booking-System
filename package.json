@@ -11,7 +11,8 @@
     "dev": "tsx watch src/server.ts",
     "migrate": "tsx src/db/run-migrations.ts",
     "seed:admin": "tsx src/db/seed-admin-cli.ts",
-    "coverage": "vitest run --coverage"
+    "coverage": "vitest run --coverage",
+    "seed:demo": "tsx src/db/seed-demo.ts"
   },
   "engines": {
     "node": ">=20"

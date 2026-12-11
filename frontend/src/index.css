@@ -1,0 +1,66 @@
+@import 'tailwindcss';
+
+/*
+ * Design tokens.
+ *
+ * One saturated accent on a warm off-white page, with near-black ink for text
+ * and controls. Borders carry the structure instead of heavy shadows, which
+ * keeps dense lists readable on a small screen.
+ */
+@theme {
+  --color-page: #faf9f7;
+  --color-surface: #ffffff;
+  --color-raised: #f4f2ee;
+
+  --color-ink: #16161a;
+  --color-ink-soft: #5c5c69;
+  --color-ink-faint: #8e8e9a;
+
+  --color-line: #e6e3dd;
+  --color-line-strong: #d4d0c8;
+
+  --color-accent: #ff5436;
+  --color-accent-dark: #e03d20;
+  --color-accent-soft: #fff1ed;
+
+  --color-positive: #0f7b5f;
+  --color-positive-soft: #e8f6f1;
+  --color-caution: #9a6400;
+  --color-caution-soft: #fdf4e3;
+  --color-danger: #c42b2b;
+  --color-danger-soft: #fdeded;
+
+  --font-sans:
+    'Plus Jakarta Sans', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+
+  --radius-card: 1rem;
+}
+
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+  }
+
+  body {
+    @apply bg-page text-ink font-sans antialiased;
+  }
+
+  /* A single visible focus style for keyboard users across every control. */
+  :focus-visible {
+    @apply outline-accent outline-2 outline-offset-2;
+  }
+}
+
+@utility card {
+  @apply bg-surface border-line rounded-card border;
+}
+
+/* Respects a reader who has asked for less motion. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
