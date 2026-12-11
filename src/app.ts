@@ -1,6 +1,8 @@
 import express, { Express } from 'express';
+import cors from 'cors';
 import { Pool } from 'pg';
 import { createPool } from './db/pool';
+import { getCorsOrigins } from './config/env';
 import { errorHandler } from './middleware/errorHandler';
 import { AuthService } from './modules/auth/auth.service';
 import { TokenService } from './modules/auth/token.service';
@@ -28,6 +30,15 @@ export interface AppOptions {
 export function createApp(options: AppOptions = {}): Express {
   const app = express();
   const pool = options.pool ?? createPool();
+
+  // Browsers only need this when the frontend is served from another origin,
+  // as it is in production. Unset in development, where the Vite proxy makes
+  // the frontend same-origin. Auth is a Bearer token rather than a cookie, so
+  // credentialed requests are deliberately not enabled.
+  const allowedOrigins = getCorsOrigins();
+  if (allowedOrigins.length > 0) {
+    app.use(cors({ origin: allowedOrigins }));
+  }
 
   app.use(express.json());
 

@@ -15,3 +15,17 @@ export function getJwtSecret(): string {
 export function getJwtExpiresIn(): string {
   return process.env.JWT_EXPIRES_IN ?? '1h';
 }
+
+/**
+ * The origins allowed to call this API from a browser, as a comma-separated
+ * list in CORS_ORIGIN.
+ *
+ * Empty means no cross-origin access at all, which is right for development:
+ * the Vite proxy makes the frontend same-origin, so CORS is not involved.
+ */
+export function getCorsOrigins(): string[] {
+  return (process.env.CORS_ORIGIN ?? '')
+    .split(',')
+    .map((origin) => origin.trim())
+    .filter((origin) => origin.length > 0);
+}
